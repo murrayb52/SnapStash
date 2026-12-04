@@ -1,6 +1,7 @@
 package io.github.murrayb52.snapstash
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.widget.Toast
@@ -60,10 +61,16 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
-                    button != null -> CameraScreen(button = button, onBack = { cameraId = null })
+                    button != null -> CameraScreen(
+                        button = button,
+                        onBack = { cameraId = null },
+                        // One-shot photo saved: close SnapStash, back to wherever the user came from.
+                        onDone = { finish() },
+                    )
                     else -> HomeScreen(
                         buttons = ButtonStore.buttons,
                         onOpen = { cameraId = it.id },
+                        onBrowse = { browse(it) },
                         onSettings = { showSettings = true },
                     )
                 }
@@ -86,6 +93,13 @@ class MainActivity : ComponentActivity() {
             cameraId = id
         } else {
             Toast.makeText(this, "That button no longer exists", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Shows the folder's photos in the phone's file manager. */
+    private fun browse(button: CaptureButton) {
+        if (!FolderAccess.openInFiles(this, Uri.parse(button.folderUri))) {
+            Toast.makeText(this, "No file manager on this phone can open that folder", Toast.LENGTH_LONG).show()
         }
     }
 

@@ -17,6 +17,8 @@ data class CaptureButton(
     /** Storage Access Framework tree URI of the chosen folder. Empty for a scan button. */
     val folderUri: String,
     val colorIndex: Int = 0,
+    /** Optional picture for the folder, a file name in [FolderIcons]' storage. */
+    val iconFile: String? = null,
     val kind: Kind = Kind.PHOTO,
     /**
      * Scan buttons only: the site this button's codes go to, learnt from the first code scanned.
