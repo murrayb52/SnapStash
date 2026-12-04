@@ -44,7 +44,7 @@ object Shortcuts {
     private fun info(context: Context, button: CaptureButton): ShortcutInfoCompat =
         ShortcutInfoCompat.Builder(context, button.id)
             .setShortLabel(button.label)
-            .setLongLabel("${button.label} camera")
+            .setLongLabel(if (button.isScan) "${button.label} scanner" else "${button.label} camera")
             .setIcon(
                 FolderIcons.load(context, button.iconFile)?.let { IconCompat.createWithBitmap(it) }
                     ?: IconCompat.createWithResource(context, R.drawable.ic_shortcut)

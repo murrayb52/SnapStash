@@ -346,7 +346,7 @@ class QuickLaunchActivity : Activity() {
             },
             null,
         )
-        contentDescription = "${button.label} camera"
+        contentDescription = "${button.label} ${if (button.isScan) "scanner" else "camera"}"
         setOnClickListener { openFolder(button) }
 
         val picture = FolderIcons.load(context, button.iconFile)

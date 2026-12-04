@@ -109,7 +109,8 @@ private fun FolderStack(
                 FolderCard(
                     button = button,
                     index = i + 1,
-                    onClick = { onBrowse(button) },
+                    // A scan button has no photos to show, so the whole folder starts the scanner.
+                    onClick = { if (button.isScan) onOpen(button) else onBrowse(button) },
                     onCamera = { onOpen(button) },
                     modifier = Modifier.fillMaxWidth().height(height),
                 )
@@ -131,12 +132,18 @@ fun FolderCard(
     modifier: Modifier = Modifier,
     onCamera: (() -> Unit)? = null,
 ) {
-    val path = shortPath(FolderAccess.displayPath(Uri.parse(button.folderUri)))
     FolderGraphic(
         color = button.color,
         modifier = modifier
             .clip(FolderShape(110.dp, 22.dp, 18.dp))
-            .clickable(onClickLabel = if (onCamera != null) "Show photos" else null, onClick = onClick),
+            .clickable(
+                onClickLabel = when {
+                    button.isScan -> "Scan a code"
+                    onCamera != null -> "Show photos"
+                    else -> null
+                },
+                onClick = onClick,
+            ),
         tab = {
             Text(
                 "%02d".format(index),
@@ -177,7 +184,7 @@ fun FolderCard(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        path,
+                        button.subtitle(),
                         color = Stash.Ink.copy(alpha = 0.6f),
                         fontFamily = Stash.Mono,
                         fontSize = 12.sp,
@@ -192,12 +199,12 @@ fun FolderCard(
                             .size(60.dp)
                             .clip(CircleShape)
                             .background(Stash.Ink)
-                            .clickable(onClickLabel = "Open camera", onClick = onCamera)
-                            .semantics { contentDescription = "${button.label} camera" },
+                            .clickable(onClickLabel = if (button.isScan) "Scan a code" else "Open camera", onClick = onCamera)
+                            .semantics { contentDescription = "${button.label} ${if (button.isScan) "scanner" else "camera"}" },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            painterResource(R.drawable.ic_camera),
+                            painterResource(button.icon),
                             contentDescription = null,
                             tint = button.color,
                             modifier = Modifier.size(28.dp),
@@ -211,7 +218,7 @@ fun FolderCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            painterResource(R.drawable.ic_camera),
+                            painterResource(button.icon),
                             contentDescription = null,
                             tint = Stash.Ink,
                             modifier = Modifier.size(26.dp),
@@ -259,3 +266,12 @@ private fun EmptyCabinet(onSettings: () -> Unit, modifier: Modifier) {
         }
     }
 }
+
+/** The line under a button's name: where its photos go, or which site its codes open. */
+fun CaptureButton.subtitle(): String = when {
+    isScan -> trustedHost?.let { "Scan → $it" } ?: "Scan a code to open its link"
+    else -> shortPath(FolderAccess.displayPath(Uri.parse(folderUri)))
+}
+
+/** A camera for a photo button, a QR code for a scan button. */
+val CaptureButton.icon: Int get() = if (isScan) R.drawable.ic_scan else R.drawable.ic_camera

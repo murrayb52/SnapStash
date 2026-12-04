@@ -81,6 +81,10 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+    // Reads QR codes and barcodes for scan buttons. The bundled model works offline, without Play services.
+    implementation(libs.mlkit.barcode.scanning)
+    // Opens scanned pages in Firefox's in-app tab (Custom Tabs).
+    implementation(libs.androidx.browser)
 
     testImplementation(libs.junit)
 

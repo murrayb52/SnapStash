@@ -3,7 +3,9 @@
 A minimal Android camera with big buttons that you define yourself, for example **Clicks** and
 **Vitality**. Each button opens the camera, and each photo is saved straight into that button's own
 folder with the date and time in the filename. The app only captures and files photos. All
-processing happens later, in one batch. See [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md) for the
+processing happens later, in one batch. A button can also be a **scanner**: point it at a QR code,
+such as a parking meter's, and the link opens inside SnapStash, with one **Done** tap to close it
+all. See [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md) for the
 original what and why.
 
 ## How it works
@@ -40,6 +42,36 @@ A folder can be anywhere the system picker can reach. Keeping them under `Pictur
 makes them easy to find in any file manager, and Google Photos can back them up: in Google Photos,
 open **Library → Photos on device** and turn on backup for each folder once. A folder that a sync
 app such as Syncthing or Drive watches works too.
+
+### Scan buttons: QR codes that open a web page
+
+A button can scan a code instead of taking photos, e.g. a **Parking** button for the QR codes on
+parking meters. In the button's settings, under **What it does**, choose **Scan a code**.
+
+1. Tap the folder on the home screen, in SnapStash Quick, or its home-screen shortcut. The camera opens as a scanner, with a **Torch**
+   button for dark garages.
+2. Point at the code. There's no shutter: as soon as SnapStash reads a link, its page opens.
+3. Pay, then close the page. SnapStash closes with it and leaves the recent-apps list, so there's
+   no camera app or browser tab left to swipe away.
+
+**Where the page opens** is a setting, **Settings → Scanned pages → Open in**:
+
+| | Firefox (default) | SnapStash |
+|---|---|---|
+| What it is | Firefox's in-app tab (a Custom Tab), on top of SnapStash | SnapStash's own page view (Android's WebView) |
+| Your Firefox logins, saved cards | ✅ | ❌ |
+| To finish | Tap the tab's **✕** (or Back out of it) | Tap **Done** |
+| Fallback | If Firefox isn't installed or won't open, the page opens in SnapStash | |
+
+In SnapStash's own page view, Back steps back through the page, then returns to the scanner, and
+**⋮ → Open in browser** hands the page to your browser if something on it needs one. Links to
+other apps, such as a banking app confirming a card payment, open that app.
+
+**Fake-sticker check.** A button remembers the site of the first link it opens, e.g.
+`parkit.co.za`. If a later code goes anywhere else, SnapStash asks before opening it, because a
+fake QR sticker over the real one is a known parking scam. **Forget** in the button's settings
+clears the remembered site, and the next code you scan sets it again. A code that isn't a link,
+such as a product barcode, is shown as text with a **Copy** button.
 
 ### Home-screen shortcuts
 
@@ -98,13 +130,21 @@ Other technical decisions:
   text legible.
 - **Portrait-locked UI, rotation-aware photos.** The screen stays still, but a landscape shot of a
   board is still saved the right way up.
-- **No accounts, no network, no settings screen.**
+- **Scanning: ML Kit's bundled barcode model**, fed frames by CameraX's `ImageAnalysis`. It reads
+  QR codes and barcodes offline, without Google Play services.
+- **Scanned pages open in Firefox's Custom Tab, or in an in-app WebView.** Firefox starts its
+  Custom Tab activity in the calling app's task (no `FLAG_ACTIVITY_NEW_TASK`), so the tab sits on
+  top of SnapStash in SnapStash's own recents entry. When it's closed, `MainActivity` resumes and
+  calls `finishAndRemoveTask()`. The WebView is the fallback, and a setting while both are tried
+  on the phone: it can't use Firefox's saved cards, but its **Done** is fully under our control.
+- **No accounts and no settings screen.** Photo buttons never use the network; only a scan
+  button's page does.
 
 ## Building and installing
 
 **Easiest (no tools needed):** every push runs the GitHub Actions workflow
 [`Build APK`](.github/workflows/build.yml). Open the latest run under the repo's **Actions** tab,
-download the `snapstash-<version>` artifact (e.g. `snapstash-0.1.12`), unzip it, and install the
+download the `snapstash-<version>` artifact (e.g. `snapstash-0.2.12`), unzip it, and install the
 APK inside on the phone (you will need to allow "Install unknown apps" for your browser
 or file manager).
 
@@ -142,7 +182,11 @@ app/src/main/java/io/github/murrayb52/snapstash/
   HomeScreen.kt      The big buttons (or a prompt to add the first one)
   SettingsScreen.kt  Add / rename / choose folder / reorder / delete buttons
   CameraScreen.kt    CameraX viewfinder, shutter, save confirmation and errors
-  CaptureButton.kt   A button: name, folder, colour, filename prefix
+  ScanScreen.kt      Scan buttons: CameraX + ML Kit scanner, torch, unfamiliar-link warning
+  ScanLinks.kt       What a scanned code is: a link, a link to an unfamiliar site, or text
+  ScanPages.kt       Scanned pages setting; opens a page in Firefox's in-app tab
+  WebPageScreen.kt   A scanned link's page in a WebView, with Done (close and leave recents)
+  CaptureButton.kt   A button: name, photo folder or scan, colour, filename prefix
   ButtonStore.kt     Persists the buttons
   FolderAccess.kt    Folder picker start location, folder permissions, writing files
   PhotoNamer.kt      Filename scheme

@@ -37,6 +37,12 @@ object ButtonStore {
         save(context)
     }
 
+    /** Remembers the site a scan button's codes go to (or forgets it, with null). */
+    fun setTrustedHost(context: Context, id: String, host: String?) {
+        val button = get(id) ?: return
+        if (button.trustedHost != host) upsert(context, button.copy(trustedHost = host))
+    }
+
     fun move(context: Context, id: String, delta: Int) {
         val from = buttons.indexOfFirst { it.id == id }
         val to = from + delta
@@ -61,6 +67,8 @@ object ButtonStore {
                     .put("folderUri", it.folderUri)
                     .put("colorIndex", it.colorIndex)
                     .put("iconFile", it.iconFile) // null leaves the key out
+                    .put("kind", it.kind.name)
+                    .put("trustedHost", it.trustedHost)
             )
         }
     }.toString()
@@ -77,6 +85,10 @@ object ButtonStore {
                     folderUri = o.getString("folderUri"),
                     colorIndex = o.optInt("colorIndex", i),
                     iconFile = if (o.isNull("iconFile")) null else o.getString("iconFile"),
+                    // Buttons saved before scan buttons existed have no kind: they're photo buttons.
+                    kind = runCatching { CaptureButton.Kind.valueOf(o.getString("kind")) }
+                        .getOrDefault(CaptureButton.Kind.PHOTO),
+                    trustedHost = if (o.isNull("trustedHost")) null else o.getString("trustedHost").ifEmpty { null },
                 )
             }
         }.getOrDefault(emptyList())

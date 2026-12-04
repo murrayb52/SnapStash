@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -96,7 +97,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
         }
         Text(
-            "Each folder is a button on the home screen. Its photos are saved to the location you pick. Tap a folder to edit it.",
+            "Each folder is a button on the home screen. It either saves photos to the location you pick, or scans a code and opens its link. Tap a folder to edit it.",
             color = Stash.Muted,
             fontSize = 14.sp,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
@@ -123,6 +124,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
             item(key = "camera") { CameraSection() }
+            item(key = "pages") { ScannedPagesSection() }
             item(key = "quick") { QuickLauncherSection() }
         }
 
@@ -222,6 +224,62 @@ private fun CameraSection() {
     }
 }
 
+/** Where scan buttons open the pages of the codes they read: Firefox's in-app tab, or SnapStash. */
+@Composable
+private fun ScannedPagesSection() {
+    val context = LocalContext.current
+    var chosen by remember { mutableStateOf(ScanPages.opener(context)) }
+    val hasFirefox = remember { ScanPages.firefoxPackage(context) != null }
+    Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 22.dp)) {
+        Text("SCANNED PAGES", style = Stash.TabLabel, color = Stash.Manila)
+        Text(
+            "Open in",
+            color = Stash.Paper,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Text(
+            when {
+                chosen == PageOpener.IN_APP ->
+                    "SnapStash's own page. Tap Done to close it and SnapStash together."
+                hasFirefox ->
+                    "Firefox's in-app tab, with your Firefox logins and saved cards. Close it with ✕ and SnapStash closes too."
+                else -> "Firefox isn't installed, so pages open in SnapStash."
+            },
+            color = if (chosen == PageOpener.FIREFOX && !hasFirefox) Stash.Danger else Stash.Muted,
+            fontSize = 13.sp,
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PageOpener.entries.forEach { opener ->
+                val selected = opener == chosen
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) Stash.Manila else Stash.Drawer)
+                        .clickable {
+                            chosen = opener
+                            ScanPages.setOpener(context, opener)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        opener.label,
+                        color = if (selected) Stash.Ink else Stash.Paper,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Settings for SnapStash Quick, the gesture launcher card: how it animates in. */
 @Composable
 private fun QuickLauncherSection() {
@@ -313,8 +371,7 @@ private fun FolderRow(
     onPin: () -> Unit,
 ) {
     val context = LocalContext.current
-    val folder = Uri.parse(button.folderUri)
-    val reachable = FolderAccess.hasAccess(context, folder)
+    val reachable = button.isScan || FolderAccess.hasAccess(context, Uri.parse(button.folderUri))
     var menu by remember { mutableStateOf(false) }
 
     Surface(onClick = onEdit, shape = RoundedCornerShape(18.dp), color = Stash.Drawer, modifier = Modifier.fillMaxWidth()) {
@@ -331,7 +388,7 @@ private fun FolderRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    shortPath(FolderAccess.displayPath(folder)),
+                    button.subtitle(),
                     color = if (reachable) Stash.Muted else Stash.Danger,
                     fontFamily = Stash.Mono,
                     fontSize = 12.sp,
@@ -403,8 +460,19 @@ internal fun EditFolderCard(
     var colorIndex by remember { mutableStateOf(initial.colorIndex) }
     var iconFile by remember { mutableStateOf(initial.iconFile) }
     var importing by remember { mutableStateOf(false) }
+    var kind by remember { mutableStateOf(initial.kind) }
+    var trustedHost by remember { mutableStateOf(initial.trustedHost) }
     var problem by remember { mutableStateOf<String?>(null) }
-    val draft = initial.copy(label = label.trim(), folderUri = folderUri, colorIndex = colorIndex, iconFile = iconFile)
+    val isScan = kind == CaptureButton.Kind.SCAN
+    val draft = initial.copy(
+        label = label.trim(),
+        kind = kind,
+        // A scan button has no folder; a photo button has no site.
+        folderUri = if (isScan) "" else folderUri,
+        trustedHost = if (isScan) trustedHost else null,
+        colorIndex = colorIndex,
+        iconFile = iconFile,
+    )
     val scope = rememberCoroutineScope()
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -443,6 +511,16 @@ internal fun EditFolderCard(
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("WHAT IT DOES", style = Stash.TabLabel, color = Stash.Muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KindChoice("Take photos", R.drawable.ic_camera, !isScan, Modifier.weight(1f)) { kind = CaptureButton.Kind.PHOTO }
+                        KindChoice("Scan a code", R.drawable.ic_scan, isScan, Modifier.weight(1f)) { kind = CaptureButton.Kind.SCAN }
+                    }
+                }
+
+                if (isScan) {
+                    ScanDetails(trustedHost, onForget = { trustedHost = null })
+                } else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SAVES TO", style = Stash.TabLabel, color = Stash.Muted)
                     Surface(
                         onClick = { picker.launch(FolderAccess.pickerStartUri()) },
@@ -512,7 +590,7 @@ internal fun EditFolderCard(
                     }
                 }
 
-                if (label.isNotBlank()) {
+                if (label.isNotBlank() && !isScan) {
                     Text(
                         "${CaptureButton.slug(label)}_${LocalDateTime.now().format(EXAMPLE_STAMP)}.jpg",
                         color = Stash.Muted,
@@ -527,11 +605,68 @@ internal fun EditFolderCard(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = { onSave(draft) },
-                        enabled = label.isNotBlank() && folderUri.isNotEmpty(),
+                        enabled = label.isNotBlank() && (isScan || folderUri.isNotEmpty()),
                         shape = RoundedCornerShape(12.dp),
                     ) { Text("Save") }
                 }
             }
+    }
+}
+
+/** One of the two things a button can do, as a selectable tile. */
+@Composable
+private fun KindChoice(label: String, icon: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) Stash.Manila else Stash.DrawerHigh,
+        modifier = modifier,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = if (selected) Stash.Ink else Stash.Muted, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, color = if (selected) Stash.Ink else Stash.Paper, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        }
+    }
+}
+
+/** How a scan button behaves, and the site it has learnt its codes go to. */
+@Composable
+private fun ScanDetails(trustedHost: String?, onForget: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            "Opens a scanned link in Firefox or in SnapStash (Settings → Scanned pages). Closing the page closes SnapStash too.",
+            color = Stash.Muted,
+            fontSize = 13.sp,
+        )
+        Text("OPENS LINKS ON", style = Stash.TabLabel, color = Stash.Muted)
+        Surface(shape = RoundedCornerShape(14.dp), color = Stash.DrawerHigh, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    trustedHost ?: "The site of the first code you scan",
+                    color = if (trustedHost == null) Stash.Muted else Stash.Paper,
+                    fontFamily = if (trustedHost == null) null else Stash.Mono,
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                if (trustedHost != null) {
+                    Text(
+                        "Forget",
+                        color = Stash.Manila,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable(onClick = onForget).padding(4.dp),
+                    )
+                }
+            }
+        }
+        Text(
+            "A code for any other site asks before it opens, in case it's a fake sticker.",
+            color = Stash.Muted,
+            fontSize = 12.sp,
+        )
     }
 }
 

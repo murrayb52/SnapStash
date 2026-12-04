@@ -21,6 +21,7 @@ class HomeScreenTest {
 
     private val tree = "content://com.android.externalstorage.documents/tree/primary%3APictures%2FSnapStash%2FReceipts"
     private val receipts = CaptureButton(id = "1", label = "Receipts", folderUri = tree)
+    private val parking = CaptureButton(id = "2", label = "Parking", folderUri = "", kind = CaptureButton.Kind.SCAN)
 
     private val opened = mutableListOf<String>()
     private val browsed = mutableListOf<String>()
@@ -28,7 +29,7 @@ class HomeScreenTest {
     private fun show() = compose.setContent {
         SnapStashTheme {
             HomeScreen(
-                listOf(receipts),
+                listOf(receipts, parking),
                 onOpen = { opened += it.id },
                 onBrowse = { browsed += it.id },
                 onSettings = {},
@@ -54,6 +55,15 @@ class HomeScreenTest {
         compose.onNodeWithContentDescription("Receipts camera").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         assertEquals("opened (browsed=$browsed)", listOf("1"), opened)
+        assertEquals(emptyList<String>(), browsed)
+    }
+
+    @Test
+    fun tappingAScanFolderStartsTheScanner() {
+        show()
+        compose.onNodeWithText("Parking").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertEquals("opened (browsed=$browsed)", listOf("2"), opened)
         assertEquals(emptyList<String>(), browsed)
     }
 
