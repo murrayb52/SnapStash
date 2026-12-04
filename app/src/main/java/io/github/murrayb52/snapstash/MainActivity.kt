@@ -23,12 +23,22 @@ class MainActivity : ComponentActivity() {
     private var webUrl by mutableStateOf<String?>(null)
     /** The code that opened [webUrl]; the scanner ignores it until it's out of the picture. */
     private var lastCode by mutableStateOf<String?>(null)
+    /** A scanned page is open in Firefox's in-app tab, on top of this activity. */
+    private var awaitingTab = false
+    /** This activity has been hidden by that tab, so coming back to it means the tab was closed. */
+    private var hiddenByTab = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Always dark, whatever the system theme: light status/navigation icons on the cabinet.
         enableEdgeToEdge(SystemBarStyle.dark(AndroidColor.TRANSPARENT), SystemBarStyle.dark(AndroidColor.TRANSPARENT))
         ButtonStore.init(this)
+
+        // Android ended SnapStash while Firefox's tab was open; the tab has now been closed.
+        if (savedInstanceState?.getBoolean(STATE_AWAITING_TAB) == true) {
+            finishAndRemoveTask()
+            return
+        }
 
         if (savedInstanceState != null) {
             cameraId = savedInstanceState.getString(STATE_CAMERA)
@@ -57,7 +67,7 @@ class MainActivity : ComponentActivity() {
                                 button = button,
                                 ignoreUntilGone = lastCode,
                                 onBack = { cameraId = null; lastCode = null },
-                                onLink = { link, code -> lastCode = code; webUrl = link },
+                                onLink = { link, code -> lastCode = code; openPage(link) },
                             )
                         }
                     }
@@ -81,6 +91,8 @@ class MainActivity : ComponentActivity() {
     // A shortcut tapped while the app is already open switches straight to that camera.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Opened on purpose (a shortcut, SnapStash Quick) while a tab was up: stay open.
+        awaitingTab = false
         openFromIntent(intent)
     }
 
@@ -103,6 +115,33 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Opens a scanned link where Settings → Scanned pages says, falling back to SnapStash. */
+    private fun openPage(link: String) {
+        if (ScanPages.opener(this) == PageOpener.FIREFOX) {
+            if (ScanPages.openInFirefox(this, link)) {
+                awaitingTab = true
+                hiddenByTab = false
+                return
+            }
+            Toast.makeText(this, "Couldn't open Firefox, so the page opens in SnapStash", Toast.LENGTH_LONG).show()
+        }
+        webUrl = link
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (awaitingTab) hiddenByTab = true
+    }
+
+    // Back here after Firefox's tab: it was closed (its ✕ or Back), so finish the job and close.
+    override fun onResume() {
+        super.onResume()
+        if (awaitingTab && hiddenByTab) {
+            awaitingTab = false
+            closeAndForget()
+        }
+    }
+
     /**
      * Done on a scanned page: close SnapStash and take it off the recent-apps list in one go,
      * so there's nothing left to swipe away.
@@ -118,6 +157,7 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean(STATE_SETTINGS, showSettings)
         outState.putString(STATE_WEB_URL, webUrl)
         outState.putString(STATE_LAST_CODE, lastCode)
+        outState.putBoolean(STATE_AWAITING_TAB, awaitingTab)
     }
 
     private companion object {
@@ -125,5 +165,6 @@ class MainActivity : ComponentActivity() {
         const val STATE_SETTINGS = "settings"
         const val STATE_WEB_URL = "web_url"
         const val STATE_LAST_CODE = "last_code"
+        const val STATE_AWAITING_TAB = "awaiting_tab"
     }
 }

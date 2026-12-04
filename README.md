@@ -50,15 +50,22 @@ parking meters. In the button's settings, under **What it does**, choose **Scan 
 
 1. Tap the folder on the home screen, in SnapStash Quick, or its home-screen shortcut. The camera opens as a scanner, with a **Torch**
    button for dark garages.
-2. Point at the code. There's no shutter: as soon as SnapStash reads a link, its page opens inside
-   SnapStash, not in a browser.
-3. Pay, then tap **Done**. That closes the page *and* takes SnapStash off the recent-apps list, so
-   there's no camera app or browser tab left to swipe away.
+2. Point at the code. There's no shutter: as soon as SnapStash reads a link, its page opens.
+3. Pay, then close the page. SnapStash closes with it and leaves the recent-apps list, so there's
+   no camera app or browser tab left to swipe away.
 
-Back steps back through the page, then returns to the scanner. **⋮ → Open in browser** hands the
-page to your browser if something on it needs one (Google Pay, for example, only works in a
-browser). Links to other apps, such as a banking app confirming a card payment, open that app.
-Sign-ins and cookies are kept between visits, like a browser's.
+**Where the page opens** is a setting, **Settings → Scanned pages → Open in**:
+
+| | Firefox (default) | SnapStash |
+|---|---|---|
+| What it is | Firefox's in-app tab (a Custom Tab), on top of SnapStash | SnapStash's own page view (Android's WebView) |
+| Your Firefox logins, saved cards | ✅ | ❌ |
+| To finish | Tap the tab's **✕** (or Back out of it) | Tap **Done** |
+| Fallback | If Firefox isn't installed or won't open, the page opens in SnapStash | |
+
+In SnapStash's own page view, Back steps back through the page, then returns to the scanner, and
+**⋮ → Open in browser** hands the page to your browser if something on it needs one. Links to
+other apps, such as a banking app confirming a card payment, open that app.
 
 **Fake-sticker check.** A button remembers the site of the first link it opens, e.g.
 `parkit.co.za`. If a later code goes anywhere else, SnapStash asks before opening it, because a
@@ -125,10 +132,11 @@ Other technical decisions:
   board is still saved the right way up.
 - **Scanning: ML Kit's bundled barcode model**, fed frames by CameraX's `ImageAnalysis`. It reads
   QR codes and barcodes offline, without Google Play services.
-- **Scanned pages open in a WebView inside the app, not a Custom Tab or the browser.** A Custom
-  Tab belongs to the browser, so the browser stays in the recent-apps list. Inside the app,
-  **Done** can call `finishAndRemoveTask()` and nothing is left behind. The trade-off is that the
-  browser's saved cards and Google Pay aren't there, hence **Open in browser**.
+- **Scanned pages open in Firefox's Custom Tab, or in an in-app WebView.** Firefox starts its
+  Custom Tab activity in the calling app's task (no `FLAG_ACTIVITY_NEW_TASK`), so the tab sits on
+  top of SnapStash in SnapStash's own recents entry. When it's closed, `MainActivity` resumes and
+  calls `finishAndRemoveTask()`. The WebView is the fallback, and a setting while both are tried
+  on the phone: it can't use Firefox's saved cards, but its **Done** is fully under our control.
 - **No accounts and no settings screen.** Photo buttons never use the network; only a scan
   button's page does.
 
@@ -176,6 +184,7 @@ app/src/main/java/io/github/murrayb52/snapstash/
   CameraScreen.kt    CameraX viewfinder, shutter, save confirmation and errors
   ScanScreen.kt      Scan buttons: CameraX + ML Kit scanner, torch, unfamiliar-link warning
   ScanLinks.kt       What a scanned code is: a link, a link to an unfamiliar site, or text
+  ScanPages.kt       Scanned pages setting; opens a page in Firefox's in-app tab
   WebPageScreen.kt   A scanned link's page in a WebView, with Done (close and leave recents)
   CaptureButton.kt   A button: name, photo folder or scan, colour, filename prefix
   ButtonStore.kt     Persists the buttons

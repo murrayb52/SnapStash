@@ -124,6 +124,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
             item(key = "camera") { CameraSection() }
+            item(key = "pages") { ScannedPagesSection() }
             item(key = "quick") { QuickLauncherSection() }
         }
 
@@ -219,6 +220,62 @@ private fun CameraSection() {
                     if (checked && !allowed) askLocation.launch(LocationTracker.PERMISSIONS)
                 },
             )
+        }
+    }
+}
+
+/** Where scan buttons open the pages of the codes they read: Firefox's in-app tab, or SnapStash. */
+@Composable
+private fun ScannedPagesSection() {
+    val context = LocalContext.current
+    var chosen by remember { mutableStateOf(ScanPages.opener(context)) }
+    val hasFirefox = remember { ScanPages.firefoxPackage(context) != null }
+    Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 22.dp)) {
+        Text("SCANNED PAGES", style = Stash.TabLabel, color = Stash.Manila)
+        Text(
+            "Open in",
+            color = Stash.Paper,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Text(
+            when {
+                chosen == PageOpener.IN_APP ->
+                    "SnapStash's own page. Tap Done to close it and SnapStash together."
+                hasFirefox ->
+                    "Firefox's in-app tab, with your Firefox logins and saved cards. Close it with ✕ and SnapStash closes too."
+                else -> "Firefox isn't installed, so pages open in SnapStash."
+            },
+            color = if (chosen == PageOpener.FIREFOX && !hasFirefox) Stash.Danger else Stash.Muted,
+            fontSize = 13.sp,
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PageOpener.entries.forEach { opener ->
+                val selected = opener == chosen
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) Stash.Manila else Stash.Drawer)
+                        .clickable {
+                            chosen = opener
+                            ScanPages.setOpener(context, opener)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        opener.label,
+                        color = if (selected) Stash.Ink else Stash.Paper,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
         }
     }
 }
@@ -581,7 +638,7 @@ private fun KindChoice(label: String, icon: Int, selected: Boolean, modifier: Mo
 private fun ScanDetails(trustedHost: String?, onForget: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            "Opens a scanned link inside SnapStash. Tap Done when you've finished to close the page and SnapStash together.",
+            "Opens a scanned link in Firefox or in SnapStash (Settings → Scanned pages). Closing the page closes SnapStash too.",
             color = Stash.Muted,
             fontSize = 13.sp,
         )
