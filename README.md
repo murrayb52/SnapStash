@@ -11,13 +11,24 @@ original what and why.
 **One-time setup:** open **⚙ Settings → + Add button**. Give the button a name, then tap
 **Choose folder…**. The system folder picker opens at `Pictures/SnapStash`, where you can pick
 an existing folder or create a new one (e.g. `Clicks`). Add as many buttons as you like. You can
-rename, reorder, re-folder or delete them at any time. No buttons or folders are built in.
+rename, reorder, re-folder or delete them at any time. A folder can also have a **picture**
+(Edit folder → Picture → Choose), shown on the folder, in SnapStash Quick and on its shortcut. No buttons or folders are built in.
 
 **Everyday use:**
 
-1. Tap a button on the app's home screen, or use a home-screen shortcut that opens that camera
-   directly.
-2. Tap the shutter. Every tap saves one photo, and the camera stays open for the next one.
+1. Tap the **camera circle** on a folder on the app's home screen, use SnapStash Quick, or use a
+   home-screen shortcut that opens that camera directly. Tapping the rest of a folder shows the
+   photos already in it, in your phone's file manager.
+2. Tap the shutter. By default it's **one shot**: the photo is saved, "Saved" shows briefly, and
+   SnapStash closes. For several photos, turn on the switch next to the shutter (it shows **1** when
+   off and **∞** when on) first; the camera then stays open and every tap saves another photo. It's off again each time
+   the camera opens.
+   - **Focus:** tap the preview to focus on that spot. Before every shot the camera also focuses
+     on the last tapped spot (or the centre), so close-up receipts come out sharp.
+   - **Location:** photos are tagged with GPS coordinates in their EXIF data, like the built-in
+     camera, so Google Photos or Samsung Gallery can show where each was taken. The pin under
+     the saved count turns yellow once there is a location fix. Turn it off in
+     **Settings → Camera → Save location**.
 3. A green "✓ Saved …" message confirms each photo. If a save fails, for example because the
    folder was deleted, a dialog says **Not saved** and gives the reason.
 
@@ -41,6 +52,28 @@ Every button automatically gets a shortcut:
 
 Renaming a button renames its shortcut. Deleting a button disables its shortcut.
 
+### SnapStash Quick (gesture launcher)
+
+SnapStash installs a second launcher entry, **SnapStash Quick**, made to be opened by a
+home-screen gesture (in Octopi or Nova, set a gesture's action to open the app *SnapStash Quick*).
+It shows a card that floats up from the bottom of the home screen, with the home screen still
+visible around it:
+
+- **Tap a folder** in the list to open SnapStash's camera for it.
+- **Swipe up anywhere** to go straight to the phone's normal camera app (the hint is at the bottom
+  of the card). It fires as soon as the swipe passes a short distance, without waiting for your
+  finger to lift.
+- **Tap outside the card**, or press back, to go back to the home screen.
+- **Open app** in the corner opens the full app.
+
+The card grows taller as you add folders. Once it reaches the top of the screen, the list scrolls.
+How it appears is set in **Settings → Quick launcher**: *Slide up* (default), *Pop*, *Fade* or
+*None*. Opening a camera is always instant; only closing back to the home screen animates.
+
+The card is built for speed: plain Android views rather than Compose, a see-through window with no
+window animation or splash, and nothing left behind in Recents. While it is showing, it warms up
+the camera library in the background so a folder's camera opens faster.
+
 ## Framework choice
 
 | Option | Verdict | Why |
@@ -56,7 +89,7 @@ Other technical decisions:
 - **Storage: the system folder picker (Storage Access Framework).** Each button holds a lasting
   permission to the one folder the user picked for it, so folders are fully user-configurable
   without broad storage permissions. The photos are ordinary files that survive uninstalling the
-  app. The only runtime permission is the camera.
+  app. The runtime permissions are the camera and, optionally, location (to tag photos with where they were taken).
 - **The file is created in the button's folder before the shutter fires.** A missing or
   disconnected folder is reported at once, and a failed capture deletes its empty file.
 - **Buttons are stored as a small JSON list** in the app's preferences.
@@ -71,19 +104,22 @@ Other technical decisions:
 
 **Easiest (no tools needed):** every push runs the GitHub Actions workflow
 [`Build APK`](.github/workflows/build.yml). Open the latest run under the repo's **Actions** tab,
-download the `snapstash-<version>-debug` artifact (e.g. `snapstash-0.1.12-debug`), unzip it, and
-install the APK inside on the phone (you will need to allow "Install unknown apps" for your browser
+download the `snapstash-<version>` artifact (e.g. `snapstash-0.1.12`), unzip it, and install the
+APK inside on the phone (you will need to allow "Install unknown apps" for your browser
 or file manager).
 
 Versions are `<major.minor>.<CI run number>`. Major.minor is `snapstash.version` in
 `gradle.properties`, and the run number is also the `versionCode`, so each build is newer than the
 last. The installed version is shown at the bottom of Settings.
 
-> Every build is signed with the same debug key, `app/signing/debug.keystore`, so a new build
+The `snapstash-<version>` APK is the optimised release build (shrunk by R8, not debuggable), which
+starts noticeably faster. A `-debug` APK is uploaded alongside it for troubleshooting.
+
+> Every build, release and debug, is signed with the same debug key, `app/signing/debug.keystore`, so a new build
 > installs over the previous one and keeps your buttons. It's a debug key, committed to the repo on
 > purpose, and not suitable for Play Store releases.
 
-**Screenshots:** CI also renders the main screens (home, settings, edit folder, camera) with
+**Screenshots:** CI also renders the main screens (home, settings, edit folder, camera, quick launcher) with
 Roborazzi. For builds of `main` they're published to the
 [`ci-screenshots`](../../tree/ci-screenshots) branch, so you can review the UI without installing.
 
@@ -92,7 +128,8 @@ and press Run with the phone connected over USB. Or, from a terminal with the An
 installed:
 
 ```sh
-./gradlew assembleDebug        # APK at app/build/outputs/apk/debug/app-debug.apk (version 0.1-local)
+./gradlew assembleRelease      # APK at app/build/outputs/apk/release/app-release.apk (version 0.1-local)
+./gradlew assembleDebug        # APK at app/build/outputs/apk/debug/app-debug.apk
 ./gradlew testDebugUnitTest    # unit tests
 ```
 
@@ -101,6 +138,7 @@ installed:
 ```
 app/src/main/java/io/github/murrayb52/snapstash/
   MainActivity.kt    Entry point; routes shortcut intents straight to a camera
+  QuickLaunchActivity.kt  "SnapStash Quick": swipe up for the system camera, tap a folder
   HomeScreen.kt      The big buttons (or a prompt to add the first one)
   SettingsScreen.kt  Add / rename / choose folder / reorder / delete buttons
   CameraScreen.kt    CameraX viewfinder, shutter, save confirmation and errors
