@@ -3,7 +3,9 @@
 A minimal Android camera with big buttons that you define yourself, for example **Clicks** and
 **Vitality**. Each button opens the camera, and each photo is saved straight into that button's own
 folder with the date and time in the filename. The app only captures and files photos. All
-processing happens later, in one batch. See [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md) for the
+processing happens later, in one batch. A button can also be a **scanner**: point it at a QR code,
+such as a parking meter's, and the link opens inside SnapStash, with one **Done** tap to close it
+all. See [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md) for the
 original what and why.
 
 ## How it works
@@ -29,6 +31,29 @@ A folder can be anywhere the system picker can reach. Keeping them under `Pictur
 makes them easy to find in any file manager, and Google Photos can back them up: in Google Photos,
 open **Library → Photos on device** and turn on backup for each folder once. A folder that a sync
 app such as Syncthing or Drive watches works too.
+
+### Scan buttons: QR codes that open a web page
+
+A button can scan a code instead of taking photos, e.g. a **Parking** button for the QR codes on
+parking meters. In the button's settings, under **What it does**, choose **Scan a code**.
+
+1. Tap the button (or its home-screen shortcut). The camera opens as a scanner, with a **Torch**
+   button for dark garages.
+2. Point at the code. There's no shutter: as soon as SnapStash reads a link, its page opens inside
+   SnapStash, not in a browser.
+3. Pay, then tap **Done**. That closes the page *and* takes SnapStash off the recent-apps list, so
+   there's no camera app or browser tab left to swipe away.
+
+Back steps back through the page, then returns to the scanner. **⋮ → Open in browser** hands the
+page to your browser if something on it needs one (Google Pay, for example, only works in a
+browser). Links to other apps, such as a banking app confirming a card payment, open that app.
+Sign-ins and cookies are kept between visits, like a browser's.
+
+**Fake-sticker check.** A button remembers the site of the first link it opens, e.g.
+`parkit.co.za`. If a later code goes anywhere else, SnapStash asks before opening it, because a
+fake QR sticker over the real one is a known parking scam. **Forget** in the button's settings
+clears the remembered site, and the next code you scan sets it again. A code that isn't a link,
+such as a product barcode, is shown as text with a **Copy** button.
 
 ### Home-screen shortcuts
 
@@ -65,13 +90,20 @@ Other technical decisions:
   text legible.
 - **Portrait-locked UI, rotation-aware photos.** The screen stays still, but a landscape shot of a
   board is still saved the right way up.
-- **No accounts, no network, no settings screen.**
+- **Scanning: ML Kit's bundled barcode model**, fed frames by CameraX's `ImageAnalysis`. It reads
+  QR codes and barcodes offline, without Google Play services.
+- **Scanned pages open in a WebView inside the app, not a Custom Tab or the browser.** A Custom
+  Tab belongs to the browser, so the browser stays in the recent-apps list. Inside the app,
+  **Done** can call `finishAndRemoveTask()` and nothing is left behind. The trade-off is that the
+  browser's saved cards and Google Pay aren't there, hence **Open in browser**.
+- **No accounts and no settings screen.** Photo buttons never use the network; only a scan
+  button's page does.
 
 ## Building and installing
 
 **Easiest (no tools needed):** every push runs the GitHub Actions workflow
 [`Build APK`](.github/workflows/build.yml). Open the latest run under the repo's **Actions** tab,
-download the `snapstash-<version>-debug` artifact (e.g. `snapstash-0.1.12-debug`), unzip it, and
+download the `snapstash-<version>-debug` artifact (e.g. `snapstash-0.2.12-debug`), unzip it, and
 install the APK inside on the phone (you will need to allow "Install unknown apps" for your browser
 or file manager).
 
@@ -104,7 +136,10 @@ app/src/main/java/io/github/murrayb52/snapstash/
   HomeScreen.kt      The big buttons (or a prompt to add the first one)
   SettingsScreen.kt  Add / rename / choose folder / reorder / delete buttons
   CameraScreen.kt    CameraX viewfinder, shutter, save confirmation and errors
-  CaptureButton.kt   A button: name, folder, colour, filename prefix
+  ScanScreen.kt      Scan buttons: CameraX + ML Kit scanner, torch, unfamiliar-link warning
+  ScanLinks.kt       What a scanned code is: a link, a link to an unfamiliar site, or text
+  WebPageScreen.kt   A scanned link's page in a WebView, with Done (close and leave recents)
+  CaptureButton.kt   A button: name, photo folder or scan, colour, filename prefix
   ButtonStore.kt     Persists the buttons
   FolderAccess.kt    Folder picker start location, folder permissions, writing files
   PhotoNamer.kt      Filename scheme

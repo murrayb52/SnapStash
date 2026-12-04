@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A QR code in a viewfinder's corner brackets; tint it to any colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M3,3 H9 V5 H5 V9 H3 Z M15,3 H21 V9 H19 V5 H15 Z M3,15 H5 V19 H9 V21 H3 Z M19,15 H21 V21 H15 V19 H19 Z M7.5,7.5 H11 V11 H7.5 Z M13,7.5 H16.5 V11 H13 Z M7.5,13 H11 V16.5 H7.5 Z M13,13 H14.75 V14.75 H13 Z M14.75,14.75 H16.5 V16.5 H14.75 Z" />
+</vector>

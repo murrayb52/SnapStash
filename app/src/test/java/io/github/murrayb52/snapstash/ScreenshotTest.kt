@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
@@ -43,6 +44,10 @@ class ScreenshotTest {
         CaptureButton(id = "3", label = "Vitality", folderUri = tree("Vitality"), colorIndex = 2),
         CaptureButton(id = "4", label = "Medical aid claims", folderUri = tree("Medical"), colorIndex = 3),
     )
+    private val parking = CaptureButton(
+        id = "5", label = "Parking", folderUri = "", colorIndex = 5,
+        kind = CaptureButton.Kind.SCAN, trustedHost = "parkit.co.za",
+    )
 
     @Before
     fun grantFolders() {
@@ -63,7 +68,7 @@ class ScreenshotTest {
 
     @Test
     fun home() {
-        compose.setContent { SnapStashTheme { HomeScreen(sample, onOpen = {}, onSettings = {}) } }
+        compose.setContent { SnapStashTheme { HomeScreen(sample.take(3) + parking, onOpen = {}, onSettings = {}) } }
         shot("1_home")
     }
 
@@ -81,7 +86,7 @@ class ScreenshotTest {
 
     @Test
     fun settings() {
-        ButtonStore.buttons.addAll(sample)
+        ButtonStore.buttons.addAll(sample + parking)
         compose.setContent { SnapStashTheme { SettingsScreen(onBack = {}) } }
         shot("4_settings")
     }
@@ -124,5 +129,58 @@ class ScreenshotTest {
             }
         }
         shot("6_camera")
+    }
+
+    @Test
+    fun editScanDialog() {
+        compose.setContent {
+            SnapStashTheme {
+                Box(
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EditFolderCard(initial = parking, title = "Edit folder", onDismiss = {}, onSave = {})
+                }
+            }
+        }
+        shot("7_edit_scan")
+    }
+
+    @Test
+    fun scanner() {
+        compose.setContent {
+            SnapStashTheme {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.linearGradient(listOf(Color(0xFF3B4048), Color(0xFF1E2126), Color(0xFF5E584E))))
+                ) {
+                    ScanChrome(button = parking, hasTorch = true, torchOn = false, onBack = {}, onTorch = {})
+                }
+            }
+        }
+        shot("8_scanner")
+    }
+
+    @Test
+    fun webPage() {
+        compose.setContent {
+            SnapStashTheme {
+                Column(Modifier.fillMaxSize().background(Color.White)) {
+                    WebPageBar(
+                        title = "Pay for parking",
+                        host = "parkit.co.za",
+                        secure = true,
+                        loading = true,
+                        progress = 0.6f,
+                        onBack = {},
+                        onReload = {},
+                        onOpenInBrowser = {},
+                        onDone = {},
+                    )
+                }
+            }
+        }
+        shot("9_web_page")
     }
 }

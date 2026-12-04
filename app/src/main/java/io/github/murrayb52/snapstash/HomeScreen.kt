@@ -104,7 +104,6 @@ private fun FolderStack(buttons: List<CaptureButton>, onOpen: (CaptureButton) ->
 /** One button, drawn as a coloured file folder: index on the tab, name and destination on the front. */
 @Composable
 fun FolderCard(button: CaptureButton, index: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val path = shortPath(FolderAccess.displayPath(Uri.parse(button.folderUri)))
     FolderGraphic(
         color = button.color,
         modifier = modifier.clip(FolderShape(110.dp, 22.dp, 18.dp)).clickable(onClick = onClick),
@@ -134,7 +133,7 @@ fun FolderCard(button: CaptureButton, index: Int, onClick: () -> Unit, modifier:
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        path,
+                        button.subtitle(),
                         color = Stash.Ink.copy(alpha = 0.6f),
                         fontFamily = Stash.Mono,
                         fontSize = 12.sp,
@@ -149,7 +148,7 @@ fun FolderCard(button: CaptureButton, index: Int, onClick: () -> Unit, modifier:
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painterResource(R.drawable.ic_camera),
+                        painterResource(button.icon),
                         contentDescription = null,
                         tint = Stash.Ink,
                         modifier = Modifier.size(26.dp),
@@ -196,3 +195,12 @@ private fun EmptyCabinet(onSettings: () -> Unit, modifier: Modifier) {
         }
     }
 }
+
+/** The line under a button's name: where its photos go, or which site its codes open. */
+fun CaptureButton.subtitle(): String = when {
+    isScan -> trustedHost?.let { "Scan → $it" } ?: "Scan a code to open its link"
+    else -> shortPath(FolderAccess.displayPath(Uri.parse(folderUri)))
+}
+
+/** A camera for a photo button, a QR code for a scan button. */
+val CaptureButton.icon: Int get() = if (isScan) R.drawable.ic_scan else R.drawable.ic_camera

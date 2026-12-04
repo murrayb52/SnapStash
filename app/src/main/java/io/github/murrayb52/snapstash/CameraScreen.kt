@@ -80,8 +80,15 @@ private val namer = PhotoNamer()
 @Composable
 fun CameraScreen(button: CaptureButton, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
-    val context = LocalContext.current
+    CameraPermissionGate(reason = "SnapStash needs the camera to take photos.", onBack = onBack) {
+        CameraContent(button, onBack)
+    }
+}
 
+/** Asks for the camera permission, and shows [content] once it's granted. Shared with the scanner. */
+@Composable
+fun CameraPermissionGate(reason: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    val context = LocalContext.current
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -100,9 +107,10 @@ fun CameraScreen(button: CaptureButton, onBack: () -> Unit) {
     }
 
     if (hasPermission) {
-        CameraContent(button, onBack)
+        content()
     } else {
         PermissionNeeded(
+            reason = reason,
             showSettings = askedOnce,
             onRetry = { permissionLauncher.launch(Manifest.permission.CAMERA) },
             onBack = onBack,
@@ -378,7 +386,7 @@ fun CameraChrome(
 }
 
 @Composable
-private fun PermissionNeeded(showSettings: Boolean, onRetry: () -> Unit, onBack: () -> Unit) {
+private fun PermissionNeeded(reason: String, showSettings: Boolean, onRetry: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     Column(
         Modifier.fillMaxSize().background(Stash.Cabinet).safeDrawingPadding().padding(24.dp),
@@ -392,7 +400,7 @@ private fun PermissionNeeded(showSettings: Boolean, onRetry: () -> Unit, onBack:
             Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = Stash.Manila, modifier = Modifier.size(34.dp))
         }
         Text(
-            "SnapStash needs the camera to take photos.",
+            reason,
             color = Stash.Paper,
             fontSize = 20.sp,
             fontWeight = FontWeight.SemiBold,

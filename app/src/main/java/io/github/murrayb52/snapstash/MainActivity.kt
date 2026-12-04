@@ -2,6 +2,7 @@ package io.github.murrayb52.snapstash
 
 import android.content.Intent
 import android.os.Bundle
+import android.webkit.CookieManager
 import android.widget.Toast
 import android.graphics.Color as AndroidColor
 import androidx.activity.ComponentActivity
@@ -17,6 +18,10 @@ class MainActivity : ComponentActivity() {
     /** Id of the button whose camera is open, or null for the home screen. */
     private var cameraId by mutableStateOf<String?>(null)
     private var showSettings by mutableStateOf(false)
+    /** A scan button's page, open over its scanner, or null while scanning. */
+    private var webUrl by mutableStateOf<String?>(null)
+    /** The code that opened [webUrl]; the scanner ignores it until it's out of the picture. */
+    private var lastCode by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,6 +32,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState != null) {
             cameraId = savedInstanceState.getString(STATE_CAMERA)
             showSettings = savedInstanceState.getBoolean(STATE_SETTINGS)
+            webUrl = savedInstanceState.getString(STATE_WEB_URL)
+            lastCode = savedInstanceState.getString(STATE_LAST_CODE)
         } else {
             openFromIntent(intent)
         }
@@ -36,6 +43,23 @@ class MainActivity : ComponentActivity() {
                 val button = ButtonStore.get(cameraId)
                 when {
                     showSettings -> SettingsScreen(onBack = { showSettings = false })
+                    button != null && button.isScan -> webUrl.let { url ->
+                        if (url != null) {
+                            WebPageScreen(
+                                url = url,
+                                buttonLabel = button.label,
+                                onBack = { webUrl = null },
+                                onDone = ::closeAndForget,
+                            )
+                        } else {
+                            ScanScreen(
+                                button = button,
+                                ignoreUntilGone = lastCode,
+                                onBack = { cameraId = null; lastCode = null },
+                                onLink = { link, code -> lastCode = code; webUrl = link },
+                            )
+                        }
+                    }
                     button != null -> CameraScreen(button = button, onBack = { cameraId = null })
                     else -> HomeScreen(
                         buttons = ButtonStore.buttons,
@@ -57,20 +81,35 @@ class MainActivity : ComponentActivity() {
         val id = intent?.getStringExtra(Shortcuts.EXTRA_BUTTON_ID) ?: return
         if (ButtonStore.get(id) != null) {
             showSettings = false
+            webUrl = null
+            lastCode = null
             cameraId = id
         } else {
             Toast.makeText(this, "That button no longer exists", Toast.LENGTH_SHORT).show()
         }
     }
 
+    /**
+     * Done on a scanned page: close SnapStash and take it off the recent-apps list in one go,
+     * so there's nothing left to swipe away.
+     */
+    private fun closeAndForget() {
+        CookieManager.getInstance().flush() // keep the site's login for next time
+        finishAndRemoveTask()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_CAMERA, cameraId)
         outState.putBoolean(STATE_SETTINGS, showSettings)
+        outState.putString(STATE_WEB_URL, webUrl)
+        outState.putString(STATE_LAST_CODE, lastCode)
     }
 
     private companion object {
         const val STATE_CAMERA = "camera"
         const val STATE_SETTINGS = "settings"
+        const val STATE_WEB_URL = "web_url"
+        const val STATE_LAST_CODE = "last_code"
     }
 }
